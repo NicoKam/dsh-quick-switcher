@@ -121,7 +121,7 @@ test('workspace subscription removes archived rows; single eligible row does not
 });
 
 test('completion unread uses sidebar status hook, clears when read, running has precedence', () => {
-  const React = { createElement: (...args) => ({ args }), useRef: () => ({ current: null }), useEffect() {} };
+  const React = { createElement: (...args) => ({ args }), useRef: () => ({ current: null }), useState: value => [typeof value === 'function' ? value() : value, () => {}], useEffect() {} };
   const context = vm.createContext({ React });
   vm.runInContext(code + '\nglobalThis.renderRecent = RecentSessions;', context);
   let status = { running: false, completionUnread: true };
@@ -154,7 +154,7 @@ test('mouse choice wins over keyboard highlight; later Ctrl release does nothing
 test('rendered row handles macOS Ctrl-mousedown and prevents context menu', () => {
   const app = setup([row('a'), row('b')], 'a', ['a', 'b']);
   app.controller.open();
-  const React = { createElement: (...args) => ({ args }), useRef: () => ({ current: null }), useEffect() {} };
+  const React = { createElement: (...args) => ({ args }), useRef: () => ({ current: null }), useState: value => [typeof value === 'function' ? value() : value, () => {}], useEffect() {} };
   const context = vm.createContext({ React });
   vm.runInContext(code + '\nglobalThis.renderRecent = RecentSessions;', context);
   const tree = context.renderRecent({ useRecent: fn => fn(app.controller.source.getSnapshot()),
@@ -179,7 +179,7 @@ test('hover does not change keyboard selection; release commits keyboard target'
   const app = setup([row('a'), row('b'), row('c')], 'a', ['a', 'b', 'c']);
   app.key('Tab', 'keydown', { ctrlKey: true });
   assert.equal(app.selected(), 'b');
-  const React = { createElement: (...args) => ({ args }), useRef: () => ({ current: null }), useEffect() {} };
+  const React = { createElement: (...args) => ({ args }), useRef: () => ({ current: null }), useState: value => [typeof value === 'function' ? value() : value, () => {}], useEffect() {} };
   const context = vm.createContext({ React });
   vm.runInContext(code + '\nglobalThis.renderRecent = RecentSessions;', context);
   const tree = context.renderRecent({ useRecent: fn => fn(app.controller.source.getSnapshot()),
@@ -221,4 +221,13 @@ test('last-modified cutoff includes recent rows, excludes old rows, keeps curren
   app.days(7);app.controller.open();assert.deepEqual(app.ids(),['blank','recent']);
   app.days(0);assert.deepEqual(app.ids(),['blank','recent','old']);
   app.days(1);assert.deepEqual(app.ids(),['blank']);
+});
+
+test('relative time covers minutes hours days and invalid values', () => {
+ const context = vm.createContext({});
+ vm.runInContext(code + '\nglobalThis.formatTime = relativeSessionTime;', context);
+ const now=Date.now();const t=key=>({'recent.time.now':'刚刚','recent.time.minutes':'{n} 分钟前','recent.time.hours':'{n} 小时前','recent.time.days':'{n} 天前'})[key];
+ for (const [age,expected] of [[0,'刚刚'],[60000,'1 分钟前'],[4*3600000,'4 小时前'],[86400000,'1 天前'],[25*86400000,'25 天前']]) assert.equal(context.formatTime(now-age,now,t),expected);
+ assert.equal(context.formatTime(NaN,now,t),'');
+ assert.equal(context.formatTime(now+60000,now,t),'刚刚');
 });

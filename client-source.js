@@ -49,6 +49,10 @@ window.__ModuleLoader__.load({
         'recent.running': 'Running',
         'recent.unread': 'Completed, unread',
         'recent.idle': 'Idle',
+        'recent.time.now': 'Just now',
+        'recent.time.minutes': '{n} min ago',
+        'recent.time.hours': '{n} hr ago',
+        'recent.time.days': '{n} days ago',
         'recent.footer': 'Tab next · Shift+Tab previous · release Ctrl to switch · Esc cancel',
         'title.model': 'Switch model',
         'provider.all': 'All providers',
@@ -117,6 +121,10 @@ window.__ModuleLoader__.load({
         'recent.running': '运行中',
         'recent.unread': '已完成，未读',
         'recent.idle': '空闲',
+        'recent.time.now': '刚刚',
+        'recent.time.minutes': '{n} 分钟前',
+        'recent.time.hours': '{n} 小时前',
+        'recent.time.days': '{n} 天前',
         'recent.footer': 'Tab 下一个 · Shift+Tab 上一个 · 松开 Ctrl 切换 · Esc 取消',
         'title.model': '切换模型',
         'provider.all': '全部 Provider',
@@ -681,6 +689,15 @@ const RECENT_SESSIONS_CSS = `
 @media(prefers-reduced-motion:reduce){.qsr-spinner{animation:none}}
 `;
 
+function relativeSessionTime(updatedAt, now, t) {
+  if (typeof updatedAt !== 'number' || !Number.isFinite(updatedAt) || !Number.isFinite(new Date(updatedAt).getTime())) return '';
+  const minutes = Math.floor(Math.max(0, now - updatedAt) / 60000);
+  const key = minutes < 1 ? 'recent.time.now' : minutes < 60 ? 'recent.time.minutes'
+    : minutes < 1440 ? 'recent.time.hours' : 'recent.time.days';
+  const count = minutes < 60 ? minutes : minutes < 1440 ? Math.floor(minutes / 60) : Math.floor(minutes / 1440);
+  return t(key).replace('{n}', String(count));
+}
+
 function RecentSessions(props) {
   const h = React.createElement;
   const state = props.useRecent((value) => value);
@@ -689,6 +706,13 @@ function RecentSessions(props) {
   const statuses = typeof props.useSessionStatus === 'function'
     ? props.useSessionStatus(value => value) : null;
   const list = React.useRef(null);
+  const [now, setNow] = React.useState(() => Date.now());
+  React.useEffect(() => {
+    if (!state.open) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 60000);
+    return () => window.clearInterval(timer);
+  }, [state.open]);
   React.useEffect(() => {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [state.open, state.index]);
@@ -732,7 +756,12 @@ function RecentSessions(props) {
             : h('circle', { cx: 8, cy: 8, r: 3.5,
                 fill: statuses?.get(row.id)?.completionUnread === true ? 'var(--dsw-alias-state-success-primary)' : 'var(--dsw-alias-border-l2)' }))),
         h('span', { className: 'dqs-copy' }, h('div', { className: 'dqs-row-title' }, row.title),
-          h('div', { className: 'dqs-row-meta' }, [row.workspace, typeof row.updatedAt === 'number' ? new Date(row.updatedAt).toLocaleString() : ''].filter(Boolean).join(' · '))),
+          h('div', { className: 'dqs-row-meta' },
+            row.workspace ? h('span', null, row.workspace, ' · ') : null,
+            h('span', { className: 'qsr-time',
+              title: typeof row.updatedAt === 'number' && Number.isFinite(new Date(row.updatedAt).getTime())
+                ? new Date(row.updatedAt).toLocaleString() : undefined,
+            }, relativeSessionTime(row.updatedAt, now, key => tr(key, ({ 'recent.time.now':'刚刚', 'recent.time.minutes':'{n} 分钟前', 'recent.time.hours':'{n} 小时前', 'recent.time.days':'{n} 天前' })[key]))))),
         row.id === state.currentId ? h('span', { className: 'dqs-badge' }, tr('recent.current', '当前')) : null))),
       h('footer', { className: 'dqs-foot' }, tr('recent.footer', 'Tab 下一个 · Shift+Tab 上一个 · 松开 Ctrl 切换 · Esc 取消'))));
 }
