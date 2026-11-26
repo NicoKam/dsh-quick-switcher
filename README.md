@@ -42,11 +42,27 @@ Keyboard-first workspace, model and recent-conversation selection for DeepSeek H
 
 设置不跨设备同步。损坏或不支持版本的数据不会被覆盖；保存失败保留此前生效的值。
 
+### 按最新会话重排工作区
+
+在 **左侧栏底部、设置按钮上方** 点击 **重排工作区**（折叠侧栏时显示排序图标），打开小面板后点击 **立即重排**。
+入口使用 DSH 公开的 `sidebar.footer.action` 插槽，面板使用 `shell.overlay`，不修改本体、不替换工作区列表或内置菜单。设置页只保留选择器偏好。
+面板支持 Escape、点击背景或关闭按钮退出，并把键盘焦点还给入口；关闭不会取消已经开始的重排，可再次打开查看结果和撤销。
+按每个项目的最近用户消息时间（DSH 会话 `updatedAt`）降序排列，忽略空白草稿、归档和子代理会话；没有有效会话的项目放在后面，时间相同时保持原顺序。
+这是一次性操作，不改变会话内部排序、当前选择或展开状态；后续聊天不会自动重排，仍可拖拽项目。
+**工作区顺序保存到 DSH Host，刷新和重启保留**，与上述仅保存在设备上的选择器偏好不同。
+
+默认平铺重排所有项目；树形选项在本次页面运行期间保留，关闭再打开面板不会重置，刷新页面后恢复默认关闭。若使用工作区树，勾选 **保留工作区树层级（仅重排同级）**：父分组计入子项目最近活动，只重排同级项目，不改变目录归属。
+成功后可点击 **撤销重排**；撤销凭据仅在当前插件/Host 运行期间有效，刷新整个页面会丢失浏览器中的按钮凭据（仅关闭并重新打开面板不会丢失），重启或更新插件会使 Host 凭据失效。
+后续发生拖拽、添加或删除项目时，撤销会拒绝覆盖变化。当前 DSH 公开 API 只能逐项保存，非原子批量写入；失败时尝试恢复，并明确提示是否仍有部分调整。
+
+Host 同时提供 `quick_switcher_workspace_order` 工具（`action: reorder | undo`，可选 `tree` 和撤销 `token`），与界面调用同一实现。
+远端共享访客不能执行此全局排序，只有 Host 所有者界面和本机 Agent 工具可调用。
+
 ## 安装
 
 通过 DSH 插件管理安装本地包目录。插件包名是 `@nicokam/dsh-quick-switcher`。
 需要在支持 Cordis Client Slots、sessions、workspaces、uiWorkspace 和 shortcuts 的 DSH 中使用。
-已针对 DSH `0.2.2-rc.1` 开发与测试；其他版本的兼容性未验证。
+原选择器针对 DSH `0.2.2-rc.1` 开发与测试；工作区重排针对 `0.2.2-rc.3` 完成构建、单元测试和隔离 Host 服务烟测。当前 GUI 的认证页面阻止了端到端视觉验证；本地链接更新后需重启 DSH 加载新版 Host。其他版本的兼容性未验证。
 
 如果采用本地链接安装，不要在更新安装链接之前移动或删除源码目录。
 浏览器 Web 默认模型快捷键为 Alt+Cmd/Ctrl+M，工作区默认不绑定；Linux Web 不声明默认绑定。
@@ -89,6 +105,12 @@ node search-test.mjs
 ```
 
 回归测试覆盖 Provider 双栏导航、空白会话过滤、Ctrl+方向键、鼠标提交防重复、运行及未读状态。
+
+Desktop Host 依赖解析不假定工具 shell 的 `DSH_INSTALL_DIR` 存在；缺失时使用 Electron 自身 `process.resourcesPath` 定位同安装的共享库。`test:remote` 包含清除该变量后的子进程冷启动导入测试。
+工作区重排请求与结果共用 `workspace-order-protocol.js` 的严格 codec（含 `create().parse` 和结果 `decode`），构建时嵌入浏览器产物。修改该文件也需要重新构建。
+在 DSH 会话环境中运行 `npm run test:remote`，使用运行安装的 Electron、Cordis 和 Client Remote 实现（不改本体），覆盖旧版 `src-json` 挂载失败、修复后重排/撤销 JSON 往返、非法输入与结果解码；连接和工作区数据隔离为测试夹具，不操作真实项目。
+动态命名空间必须通过 `ctx.inject(['remote.quickSwitcherWorkspaceOrder'], scoped => ...)` 的子 Context 访问，不能从仅注入 `remote` 的父 Context 直接访问。Client 使用 `bindWorkspaceOrderRemote` 等待挂载和注入，并在命名空间卸载时撤销执行器。
+普通 `npm test` 还会检查最终生成产物的严格 codec，并让父 Context 的未注入访问直接抛错；`test:remote` 额外运行实际绑定函数与真实 Cordis 插件 Context，覆盖调用和卸载，避免只测 root Context 而遗漏插件注入边界。
 macOS 初版选择器做过按键验证；最新所有状态和动画并未逐一做视觉端到端验证。
 
 本仓库不包含个人系统偏好备份、凭据、会话数据或本机 DSH profile。

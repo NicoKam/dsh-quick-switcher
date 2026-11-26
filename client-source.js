@@ -30,6 +30,23 @@ window.__ModuleLoader__.load({
         'settings.recentLimitDescription': 'Maximum number of conversations in the switcher (2–50).',
         'settings.providerLayout': 'Model provider filter',
         'settings.providerLayoutDescription': 'Show provider filters beside the model list.',
+        'settings.reorderWorkspaces': 'Reorder workspaces by latest conversation',
+        'settings.reorderWorkspacesDescription': 'Sort once by the latest user message, ignoring blank, archived and subagent conversations. Save to DSH; chat will not reorder projects automatically. Enable the tree option below to rank parent groups by recent child activity.',
+        'workspaceOrder.title': 'Reorder workspaces',
+        'workspaceOrder.close': 'Close',
+        'workspaceOrder.tree': 'Preserve workspace tree (sort siblings only)',
+        'workspaceOrder.run': 'Reorder now',
+        'workspaceOrder.undo': 'Undo reorder',
+        'workspaceOrder.busy': 'Reordering…',
+        'workspaceOrder.undoBusy': 'Restoring…',
+        'workspaceOrder.reordered': 'Workspace order saved. You can still drag projects manually.',
+        'workspaceOrder.unchanged': 'Workspaces are already in this order.',
+        'workspaceOrder.undone': 'Previous workspace order restored.',
+        'workspaceOrder.conflict': 'Another workspace change was detected. The operation stopped to avoid overwriting it.',
+        'workspaceOrder.failed': 'Could not reorder workspaces.',
+        'workspaceOrder.restored': 'The original order was restored after a failed write.',
+        'workspaceOrder.partial': 'Some changes may have been saved. Check the sidebar before retrying.',
+        'workspaceOrder.unavailable': 'The reorder service is unavailable. Restart DSH after updating this plugin.',
         'settings.workspaceFocusComposer': 'Focus composer after project selection',
         'settings.workspaceFocusComposerDescription': 'Focus the input after the selected workspace conversation opens.',
         'settings.focusComposer': 'Focus composer after model selection',
@@ -102,6 +119,23 @@ window.__ModuleLoader__.load({
         'settings.recentLimitDescription': '切换列表最多显示的会话数（2–50）。',
         'settings.providerLayout': '模型提供方筛选栏',
         'settings.providerLayoutDescription': '在模型列表左侧显示 Provider 筛选栏。',
+        'settings.reorderWorkspaces': '按最新会话重排工作区',
+        'settings.reorderWorkspacesDescription': '按最近用户消息重排一次，忽略空白、归档和子代理会话。顺序保存到 DSH，聊天时不会自动重排。使用树形分组时可勾选下方选项，将子项目的最近活动计入父分组。',
+        'workspaceOrder.title': '重排工作区',
+        'workspaceOrder.close': '关闭',
+        'workspaceOrder.tree': '保留工作区树层级（仅重排同级）',
+        'workspaceOrder.run': '立即重排',
+        'workspaceOrder.undo': '撤销重排',
+        'workspaceOrder.busy': '正在重排…',
+        'workspaceOrder.undoBusy': '正在恢复…',
+        'workspaceOrder.reordered': '工作区顺序已保存，仍可手动拖拽调整。',
+        'workspaceOrder.unchanged': '工作区已经是这个顺序，无需调整。',
+        'workspaceOrder.undone': '已恢复重排前的工作区顺序。',
+        'workspaceOrder.conflict': '检测到其他工作区调整，已停止操作，避免覆盖后续变化。',
+        'workspaceOrder.failed': '重排工作区失败。',
+        'workspaceOrder.restored': '写入失败后已恢复原顺序。',
+        'workspaceOrder.partial': '可能已保存部分调整，请检查侧栏顺序后再重试。',
+        'workspaceOrder.unavailable': '重排服务尚不可用，更新插件后请重启 DSH。',
         'settings.workspaceFocusComposer': '选择项目后聚焦输入框',
         'settings.workspaceFocusComposerDescription': '项目会话打开成功后，自动聚焦输入框。',
         'settings.focusComposer': '选择模型后聚焦输入框',
@@ -207,6 +241,31 @@ window.__ModuleLoader__.load({
 .dqs-toggle[aria-checked="true"]{background:var(--dsw-alias-brand-primary)}.dqs-toggle[aria-checked="true"] span{transform:translateX(14px)}
 .dqs-toggle:disabled,.dqs-setting-input:disabled{opacity:.5;cursor:not-allowed}
 .dqs-setting-error{font-size:12px;color:var(--dsw-alias-state-error-primary);margin:8px 0}
+.dqs-order-actions{display:flex;flex-wrap:wrap;gap:8px;flex-shrink:0}
+.dqs-order-button{border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:8px 12px;font:inherit;font-size:13px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);cursor:pointer}
+.dqs-order-button:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}
+.dqs-order-button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.dqs-order-button:disabled{opacity:.5;cursor:not-allowed}
+.dqs-order-status{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);margin:8px 0}
+.dqs-order-tooltip{position:absolute;bottom:calc(100% + 6px);left:0;white-space:nowrap;padding:6px 9px;border-radius:6px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);font-size:12px;pointer-events:none;opacity:0;visibility:hidden;z-index:10}
+.dqs-order-launcher:hover .dqs-order-tooltip,.dqs-order-launcher:focus-visible .dqs-order-tooltip{opacity:1;visibility:visible}
+.dqs-order-launcher{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:8px 12px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;cursor:pointer;box-sizing:border-box}
+.dqs-order-launcher[data-wide="false"]{width:36px;height:36px;padding:9px;justify-content:center}
+.dqs-order-launcher:hover{background:var(--dsw-alias-bg-layer-2)}
+.dqs-order-launcher:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+.dqs-order-card{width:440px;max-height:min(600px,82vh)}
+.dqs-order-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;border-bottom:1px solid var(--dsw-alias-border-l1)}
+.dqs-order-head h2{font-size:15px;line-height:22px;font-weight:600;margin:0}
+.dqs-order-close{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.dqs-order-close:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
+.dqs-order-close:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.dqs-order-body{padding:0 18px 18px;overflow-y:auto;min-height:0}
+.dqs-order-body .dqs-setting-row{flex-direction:column;align-items:stretch;gap:16px;border:0}
+.dqs-order-body .dqs-setting-label{font-size:13px;font-weight:500}
+.dqs-order-body label{display:block;margin-top:14px;cursor:pointer}
+.dqs-order-body input{accent-color:var(--dsw-alias-brand-primary)}
+.dqs-order-body .dqs-order-actions{justify-content:flex-end}
+.dqs-order-body .dqs-setting-error{overflow-wrap:anywhere}
 
 @keyframes dqs-fade{from{opacity:0}to{opacity:1}}
 @keyframes dqs-rise{from{transform:translateY(-4px) scale(.995)}to{transform:none}}
@@ -283,6 +342,136 @@ window.__ModuleLoader__.load({
       };
       window.addEventListener('storage', onStorage);
       return { store, update, dispose: () => window.removeEventListener('storage', onStorage) };
+    }
+
+    // Dynamic namespaces must be accessed from the Context that injects them,
+    // not from the parent Context that only declared the umbrella remote service.
+    function bindWorkspaceOrderRemote(ctx, remoteReady, unavailable) {
+      let execute = null;
+      let resolveBinding;
+      const bindingReady = new Promise(resolve => { resolveBinding = resolve; });
+      ctx.inject(['remote.quickSwitcherWorkspaceOrder'], scoped => {
+        const call = request => scoped.remote.quickSwitcherWorkspaceOrder.execute(request);
+        execute = call;
+        resolveBinding();
+        scoped.effect(() => () => { if (execute === call) execute = null; });
+      });
+      ctx.effect(() => () => { execute = null; resolveBinding(); });
+      return async request => {
+        await remoteReady;
+        await bindingReady;
+        if (!execute) throw new Error(unavailable());
+        return execute(WorkspaceOrderProtocol.parseWorkspaceOrderRequest(request));
+      };
+    }
+
+    // Own only feedback and the undo receipt; all mutation logic lives on the Host.
+    function createWorkspaceOrderActions(execute) {
+      const store = createStore({ busy: false, action: null, status: null, token: null, error: null, recovery: null });
+      let disposed = false;
+      const run = async (action = 'reorder', tree = false) => {
+        const before = store.getSnapshot();
+        if (disposed || before.busy || (action === 'undo' && !before.token)) return false;
+        store.set({ ...before, busy: true, action, status: null, error: null, recovery: null });
+        try {
+          const reply = await execute({ action, ...(action === 'undo' ? { token: before.token } : { tree }) });
+          if (!reply?.ok) throw new Error(reply?.error?.message || 'Remote operation failed');
+          const result = reply.value;
+          if (!result || !['reordered', 'unchanged', 'undone', 'conflict', 'failed'].includes(result.status)) throw new Error('Invalid reorder response');
+          if (disposed) return false;
+          store.set({ busy: false, action: null, status: result.status,
+            token: result.status === 'reordered' ? result.token || null : result.status === 'unchanged' ? before.token : null,
+            error: result.error || null, recovery: result.recovery || null });
+          return result.ok === true;
+        } catch (error) {
+          if (!disposed) store.set({ ...before, busy: false, action: null, status: 'failed', error: String(error?.message || error), recovery: null });
+          return false;
+        }
+      };
+      return { store, run, dispose: () => { disposed = true; } };
+    }
+
+    function WorkspaceOrderControls({ useWorkspaceOrder, useWorkspaceOrderPanel, setWorkspaceOrderTree, runWorkspaceOrder, t }) {
+      const state = useWorkspaceOrder(value => value);
+      const tree = useWorkspaceOrderPanel(value => value.tree);
+      const setTree = setWorkspaceOrderTree;
+      return h('div', null,
+        h('div', { className: 'dqs-setting-row' },
+          h('div', { className: 'dqs-setting-copy' },
+            h('div', { className: 'dqs-setting-label' }, t('settings.reorderWorkspaces')),
+            h('p', { className: 'dqs-setting-description' }, t('settings.reorderWorkspacesDescription')),
+            h('label', { className: 'dqs-setting-description' },
+              h('input', { type: 'checkbox', checked: tree, disabled: state.busy,
+                onChange: event => setTree(event.currentTarget.checked) }), ' ', t('workspaceOrder.tree'))),
+          h('div', { className: 'dqs-order-actions' },
+            h('button', { type: 'button', className: 'dqs-order-button', disabled: state.busy,
+              onClick: () => runWorkspaceOrder('reorder', tree) }, t(state.busy && state.action === 'reorder' ? 'workspaceOrder.busy' : 'workspaceOrder.run')),
+            state.token ? h('button', { type: 'button', className: 'dqs-order-button', disabled: state.busy,
+              onClick: () => runWorkspaceOrder('undo') }, t(state.busy && state.action === 'undo' ? 'workspaceOrder.undoBusy' : 'workspaceOrder.undo')) : null)),
+        state.status ? h('div', { role: ['failed', 'conflict'].includes(state.status) ? 'alert' : 'status',
+          className: ['failed', 'conflict'].includes(state.status) ? 'dqs-setting-error' : 'dqs-order-status' },
+          t(`workspaceOrder.${state.status}`),
+          state.recovery ? ` ${t(`workspaceOrder.${state.recovery}`)}` : '',
+          state.error ? h('div', null, state.error) : null) : null);
+    }
+
+    function WorkspaceOrderLauncher({ wide, useWorkspaceOrderPanel, openWorkspaceOrder, t }) {
+      const panel = useWorkspaceOrderPanel(value => value);
+      return h('button', { type: 'button', className: 'dqs-order-launcher', 'data-wide': wide,
+        title: t('workspaceOrder.title'), 'aria-label': t('workspaceOrder.title'),
+        'aria-haspopup': 'dialog', 'aria-expanded': panel.open, onClick: openWorkspaceOrder },
+        h('svg', { viewBox: '0 0 24 24', width: 18, height: 18, fill: 'none', 'aria-hidden': true },
+          h('path', { d: 'M5 4v16m-3-3 3 3 3-3M11 6h10M11 12h7M11 18h4',
+            stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' })),
+        wide ? h('span', null, t('workspaceOrder.title')) :
+          h('span', { className: 'dqs-order-tooltip', 'aria-hidden': true }, t('workspaceOrder.title')));
+    }
+
+    function WorkspaceOrderPanel(props) {
+      const panel = props.useWorkspaceOrderPanel(value => value);
+      const preferences = props.usePreferences(value => value);
+      const cardRef = React.useRef(null);
+      const { closeWorkspaceOrder, t } = props;
+      React.useEffect(() => {
+        if (!panel.open) return;
+        const previousFocus = document.activeElement;
+        const card = cardRef.current;
+        card?.querySelector('[data-order-close]')?.focus();
+        const onKeyDown = event => {
+          if (event.key === 'Escape') {
+            event.preventDefault(); event.stopImmediatePropagation(); closeWorkspaceOrder(); return;
+          }
+          if (event.key !== 'Tab' || !card) return;
+          const controls = Array.from(card.querySelectorAll('button:not(:disabled),input:not(:disabled),[tabindex="0"]'));
+          if (!controls.length) { event.preventDefault(); card.focus(); return; }
+          const at = controls.indexOf(document.activeElement);
+          if (event.shiftKey && at <= 0) { event.preventDefault(); controls[controls.length - 1].focus(); }
+          else if (!event.shiftKey && (at === -1 || at === controls.length - 1)) { event.preventDefault(); controls[0].focus(); }
+          event.stopImmediatePropagation();
+        };
+        const onFocusIn = event => {
+          if (card && !card.contains(event.target)) card.querySelector('[data-order-close]')?.focus();
+        };
+        window.addEventListener('keydown', onKeyDown, true);
+        window.addEventListener('focusin', onFocusIn, true);
+        return () => {
+          window.removeEventListener('keydown', onKeyDown, true);
+          window.removeEventListener('focusin', onFocusIn, true);
+          if (previousFocus?.isConnected) previousFocus.focus?.();
+        };
+      }, [panel.open, closeWorkspaceOrder]);
+      if (!panel.open) return null;
+      return h('div', { className: 'dqs-scrim dqs-order-scrim', 'data-animations': preferences.animations,
+        onMouseDown: event => { if (event.target === event.currentTarget) closeWorkspaceOrder(); } },
+        h('section', { ref: cardRef, className: 'dqs-card dqs-order-card', role: 'dialog', 'aria-modal': true,
+          'aria-labelledby': 'dqs-order-title', tabIndex: -1, 'data-animations': preferences.animations },
+          h('header', { className: 'dqs-order-head' },
+            h('h2', { id: 'dqs-order-title' }, t('workspaceOrder.title')),
+            h('button', { type: 'button', className: 'dqs-order-close', 'data-order-close': true,
+              'aria-label': t('workspaceOrder.close'), title: t('workspaceOrder.close'), onClick: closeWorkspaceOrder },
+              h('svg', { viewBox: '0 0 20 20', width: 18, height: 18, fill: 'none', 'aria-hidden': true },
+                h('path', { d: 'M5 5l10 10M15 5L5 15', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' })))),
+          h('div', { className: 'dqs-order-body' }, h(WorkspaceOrderControls, props))));
     }
 
     function SwitcherSettings(props) {
@@ -771,11 +960,37 @@ function RecentSessions(props) {
       const t = ctx.locale.bind(NS);
       const preferences = createPreferences();
       ctx.effect(() => () => preferences.dispose(), 'quick-switcher: preferences');
+      const orderDescriptor = WorkspaceOrderProtocol.WORKSPACE_ORDER_DESCRIPTOR;
+      const remoteReady = ctx.remote.$mount({ package: '@nicokam/dsh-quick-switcher', descriptors: [orderDescriptor] });
+      // $mount is asynchronous and already caller-owned; also retain its disposer
+      // without exposing a bare Promise as an effect cleanup.
+      ctx.effect(async () => await remoteReady, 'quick-switcher: workspace order remote');
+      const executeWorkspaceOrder = bindWorkspaceOrderRemote(ctx, remoteReady, () => t('workspaceOrder.unavailable'));
+      const workspaceOrder = createWorkspaceOrderActions(executeWorkspaceOrder);
+      ctx.effect(() => () => workspaceOrder.dispose(), 'quick-switcher: workspace order feedback');
+      const workspaceOrderPanel = createStore({ open: false, tree: false });
+      const closeWorkspaceOrder = () => workspaceOrderPanel.set({ ...workspaceOrderPanel.getSnapshot(), open: false });
+      const setWorkspaceOrderTree = tree => workspaceOrderPanel.set({ ...workspaceOrderPanel.getSnapshot(), tree });
+      const openWorkspaceOrder = () => {
+        closePicker();
+        recent.cancel();
+        workspaceOrderPanel.set({ ...workspaceOrderPanel.getSnapshot(), open: true });
+      };
+      ctx.effect(() => () => closeWorkspaceOrder(), 'quick-switcher: workspace order panel lifetime');
+      ctx.effect(() => ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
+        name: 'sidebar.footer.action', id: 'quick-switcher.workspace-order', order: 30, locale: NS,
+        inject: () => ({ hooks: { workspaceOrderPanel }, openWorkspaceOrder }),
+      }, WorkspaceOrderLauncher)), 'quick-switcher: workspace order launcher');
+      ctx.effect(() => ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+        name: 'shell.overlay', id: 'quick-switcher.workspace-order-panel', locale: NS,
+        inject: () => ({ hooks: { workspaceOrderPanel, workspaceOrder: workspaceOrder.store, preferences: preferences.store },
+          runWorkspaceOrder: workspaceOrder.run, closeWorkspaceOrder, setWorkspaceOrderTree }),
+      }, WorkspaceOrderPanel)), 'quick-switcher: workspace order overlay');
       ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({
         name: 'settings.section', id: 'quick-switcher', order: 30, locale: NS, label: () => t('settings.title'),
         inject: () => ({ hooks: { preferences: preferences.store }, updatePreference: preferences.update }),
       }, SwitcherSettings)), 'quick-switcher: settings');
-      const recent = createRecentSessions(ctx, t, () => closePicker(), preferences.store);
+      const recent = createRecentSessions(ctx, t, () => { closePicker(); closeWorkspaceOrder(); }, preferences.store);
       ctx.effect(() => () => recent.dispose(), 'quick-switcher: recent sessions');
       ctx.effect(() => ctx.slots.inject('shell.overlay', () => ctx.slots.register({
         name: 'shell.overlay', id: 'quick-switcher.recent', locale: NS,
@@ -859,6 +1074,7 @@ function RecentSessions(props) {
       };
 
       const openWorkspacePicker = () => {
+        closeWorkspaceOrder();
         ++pickerGeneration;
         let snapshot;
         try {
@@ -1002,6 +1218,7 @@ function RecentSessions(props) {
       };
 
       const openModelPicker = () => {
+        closeWorkspaceOrder();
         const active = activeSession();
         if (active === undefined) return;
         const generation = ++pickerGeneration;
@@ -1282,7 +1499,7 @@ function RecentSessions(props) {
     }
 
     return {
-      inject: ['slots', 'locale', 'shortcuts', 'sessions', 'workspaces', 'uiWorkspace', 'layout'],
+      inject: ['slots', 'locale', 'shortcuts', 'sessions', 'workspaces', 'uiWorkspace', 'layout', 'remote'],
       apply,
     };
   },

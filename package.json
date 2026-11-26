@@ -16,6 +16,11 @@
   },
   "files": [
     "index.js",
+    "workspace-order.js",
+    "workspace-order-protocol.js",
+    "workspace-order-remote.test.mjs",
+    "workspace-order.test.mjs",
+    "workspace-order-client.test.mjs",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
@@ -54,6 +59,7 @@
   },
   "scripts": {
     "build": "node scripts/build-match.mjs",
-    "test": "node test.mjs && node recent-test.mjs && node settings-test.mjs && node search-test.mjs && node --test string-match.test.mjs"
+    "test:remote": "ELECTRON_RUN_AS_NODE=1 \"${DSH_NODE_EXECUTABLE:?Run inside DSH}\" --test workspace-order-remote.test.mjs",
+    "test": "node test.mjs && node recent-test.mjs && node settings-test.mjs && node search-test.mjs && node --test string-match.test.mjs workspace-order.test.mjs workspace-order-client.test.mjs"
   }
 }

@@ -22,6 +22,22 @@ const directory = { async load() {}, store: store({ groups: [{ id: 'provider', n
 const ctx = {
   effect(fn) { const cleanup = fn(); if (typeof cleanup === 'function') cleanups.push(cleanup); return cleanup; },
   locale: { register: () => () => {}, bind: () => k => k },
+  inject(keys, callback) {
+    assert.deepEqual(Array.from(keys), ['remote.quickSwitcherWorkspaceOrder']);
+    return callback({ effect: this.effect, remote: { quickSwitcherWorkspaceOrder: {
+      async execute() { return { ok: true, value: { ok: true, status: 'unchanged', workspaceIds: ['w1'] } }; }
+    } } });
+  },
+  remote: { $mount(contribution) {
+    assert.equal(contribution.package, '@nicokam/dsh-quick-switcher');
+    const descriptor = contribution.descriptors[0];
+    assert.equal(descriptor.parameters[0].codec.mode, 'strict');
+    assert.equal(descriptor.result.mode, 'strict');
+    assert.equal(descriptor.parameters[0].codec.create().parse({action:'reorder'}).action, 'reorder');
+    assert.equal(typeof descriptor.result.decode, 'function');
+    return () => {};
+  },
+    get quickSwitcherWorkspaceOrder() { throw new Error('cannot get property remote.quickSwitcherWorkspaceOrder without inject'); } },
   slots: { inject: (_, fn) => fn(), register(opts, component) { registrations.push({ opts, component }); return () => {}; } },
   shortcuts: { runtime: 'desktop', config, catalog, register(command) {
     // Verify every declared Web profile, not only the currently active platform.
@@ -45,6 +61,25 @@ window.addEventListener = () => {};
 window.removeEventListener = () => {};
 module.apply(ctx);
 await new Promise(resolve => setImmediate(resolve));
+const orderLauncher = registrations.find(item => item.opts.name === 'sidebar.footer.action' && item.opts.id === 'quick-switcher.workspace-order');
+const orderPanel = registrations.find(item => item.opts.id === 'quick-switcher.workspace-order-panel');
+assert.ok(orderLauncher); assert.ok(orderPanel);
+const launcherProps = orderLauncher.opts.inject();
+const panelProps = orderPanel.opts.inject();
+assert.equal(await panelProps.runWorkspaceOrder('reorder', false), true);
+assert.equal(panelProps.hooks.workspaceOrder.getSnapshot().status, 'unchanged');
+assert.equal(panelProps.hooks.workspaceOrderPanel.getSnapshot().open, false);
+launcherProps.openWorkspaceOrder();
+assert.equal(panelProps.hooks.workspaceOrderPanel.getSnapshot().open, true);
+assert.equal(pickerSnapshotForTest(), false);
+panelProps.setWorkspaceOrderTree(true);
+panelProps.closeWorkspaceOrder();
+assert.equal(panelProps.hooks.workspaceOrderPanel.getSnapshot().open, false);
+launcherProps.openWorkspaceOrder();
+assert.equal(panelProps.hooks.workspaceOrderPanel.getSnapshot().tree, true);
+panelProps.closeWorkspaceOrder();
+assert.equal(registrations.find(item => item.opts.id === 'quick-switcher').opts.inject().runWorkspaceOrder, undefined);
+function pickerSnapshotForTest() { return registrations.find(item => item.opts.id === 'quick-switcher.overlay').opts.inject().hooks.picker.getSnapshot().open; }
 assert.equal(commands.length, 2);
 assert.equal(edits.length, 2);
 assert.equal(edits[0].id, 'page.refresh'); assert.equal(edits[0].binding, null);
