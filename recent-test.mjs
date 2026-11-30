@@ -139,6 +139,132 @@ test('completion unread uses sidebar status hook, clears when read, running has 
   assert.equal(dot(context.renderRecent(props))['data-state'], 'running');
 });
 
+test('pending interactions replace the spinner with a warning dot and follow live resolution', () => {
+  const React = { createElement: (...args) => ({ args }), useRef: () => ({ current: null }), useState: value => [typeof value === 'function' ? value() : value, () => {}], useEffect() {} };
+  const context = vm.createContext({ React });
+  vm.runInContext(code + '\nglobalThis.renderRecent = RecentSessions;', context);
+  let status;
+  const props = { useRecent: fn => fn({ open: true, rows: [{ id: 'b', title: 'Needs input', running: true }], index: 0 }),
+    useSessionStatus: fn => fn(new Map([['b', status]])), t: key => key };
+  const find = (tree, predicate) => {
+    if (predicate(tree)) return tree;
+    for (const child of Array.isArray(tree) ? tree : tree?.args?.slice(2) || []) {
+      const found = find(child, predicate); if (found) return found;
+    }
+  };
+  const indicator = () => find(context.renderRecent(props), node => node?.args?.[1]?.className === 'qsr-dot');
+  for (const [kind, label] of [['approval', '等待审批'], ['plan-review', '计划待审阅'], ['question', '等待回答']]) {
+    for (const running of [true, false, undefined]) {
+      status = { pendingInteraction: { kind }, running, completionUnread: true };
+      const dot = indicator();
+      assert.equal(dot.args[1]['data-state'], 'warning');
+      assert.equal(dot.args[1]['aria-label'], label);
+      assert.equal(dot.args[1].title, label);
+      assert.equal(find(dot, node => node?.args?.[0] === 'svg').args[1].className, undefined);
+      assert.equal(find(dot, node => node?.args?.[0] === 'circle').args[1].fill, 'var(--dsw-alias-state-warn-primary, var(--dsw-alias-state-idle-primary))');
+    }
+  }
+  status = { pendingInteraction: undefined, running: true };
+  assert.equal(indicator().args[1]['data-state'], 'running');
+  assert.equal(find(indicator(), node => node?.args?.[0] === 'svg').args[1].className, 'qsr-spinner');
+  status = { pendingInteraction: null, running: false, completionUnread: true };
+  assert.equal(indicator().args[1]['data-state'], 'unread');
+  status = { running: false, completionUnread: false };
+  assert.equal(indicator().args[1]['data-state'], 'idle');
+  status = { pendingInteraction: { kind: 'future-kind' }, running: false };
+  assert.equal(indicator().args[1]['data-state'], 'idle');
+  status = undefined;
+  assert.equal(indicator().args[1]['data-state'], 'running'); // Summary fallback when no live status exists.
+});
+
+test('direct child activity uses live statuses and catalog updates with sidebar priority', () => {
+  const React = { createElement: (...args) => ({ args }), useRef: () => ({ current: null }), useState: value => [typeof value === 'function' ? value() : value, () => {}], useEffect() {} };
+  const context = vm.createContext({ React });
+  vm.runInContext(code + '\nglobalThis.renderRecent = RecentSessions;', context);
+  let parent = { running: false, completionUnread: true };
+  let statuses = new Map();
+  let sessions = { byId: { a: { running: true }, b: { running: true }, outside: { running: true } },
+    projectionsBySession: { p: { values: { subagentCatalog: [{ id: 'a' }, { id: 'b' }] } } } };
+  const props = { useRecent: fn => fn({ open: true, rows: [{ id: 'p', title: 'Parent', running: true }], index: 0 }),
+    useSessionStatus: fn => fn(new Map([['p', parent], ...statuses])),
+    useSessions: fn => fn(sessions), t: key => key };
+  const find = (tree, predicate) => {
+    if (predicate(tree)) return tree;
+    for (const child of Array.isArray(tree) ? tree : tree?.args?.slice(2) || []) {
+      const found = find(child, predicate); if (found) return found;
+    }
+  };
+  const dot = () => find(context.renderRecent(props), node => node?.args?.[1]?.className === 'qsr-dot');
+  const check = (state, label) => {
+    const node = dot();
+    assert.equal(node.args[1]['data-state'], state);
+    assert.equal(node.args[1]['aria-label'], label);
+    assert.equal(node.args[1].title, label);
+    assert.equal(find(node, child => child?.args?.[0] === 'svg').args[1].className, state === 'running' ? 'qsr-spinner' : undefined);
+  };
+  check('running', '2 个子代理运行中'); // Child summary fallback; no unrelated-session count.
+  statuses = new Map([['a', { running: false }], ['b', { running: undefined }]]);
+  check('running', '1 个子代理运行中'); // Live false beats stale true; undefined falls back.
+  statuses.set('b', { running: false });
+  check('unread', '已完成，未读');
+  parent = { running: false, completionUnread: false };
+  check('idle', '空闲');
+  sessions.byId.a.running = false;
+  statuses.set('a', { running: true });
+  check('running', '1 个子代理运行中'); // Live true beats a false summary.
+  for (const [kind, label] of [['approval', '等待审批'], ['plan-review', '计划待审阅'], ['question', '等待回答']]) {
+    parent = { running: true, pendingInteraction: { kind } };
+    check('warning', `${label} · 1 个子代理运行中`);
+  }
+  parent = { running: true };
+  check('running', '运行中 · 1 个子代理运行中');
+  parent = { running: false };
+  sessions.projectionsBySession.p.values.subagentCatalog = [];
+  check('idle', '空闲'); // Removing a catalog member immediately stops counting it.
+  delete sessions.projectionsBySession;
+  check('idle', '空闲');
+  sessions = null;
+  check('idle', '空闲');
+  // Child rows are not added to the navigation list, and missing root hook is safe.
+  delete props.useSessions;
+  check('idle', '空闲');
+});
+
+test('child activity labels support singular and plural English translations', () => {
+  const React = { createElement: (...args) => ({ args }), useRef: () => ({ current: null }), useState: value => [typeof value === 'function' ? value() : value, () => {}], useEffect() {} };
+  const context = vm.createContext({ React });
+  vm.runInContext(code + '\nglobalThis.renderRecent = RecentSessions;', context);
+  const labels = [];
+  for (const count of [1, 2]) {
+    const tree = context.renderRecent({ useRecent: fn => fn({ open: true, rows: [{ id: 'p', running: false }], index: 0 }),
+      useSessions: fn => fn({ byId: {}, projectionsBySession: { p: { values: {
+        subagentCatalog: Array.from({ length: count }, (_, id) => ({ id: String(id) })),
+      } } } }),
+      useSessionStatus: fn => fn(new Map(Array.from({ length: count }, (_, id) => [String(id), { running: true }]))),
+      t: key => ({ 'recent.subagentsRunning.one': '{n} subagent running', 'recent.subagentsRunning.other': '{n} subagents running' })[key] || key });
+    const visit = node => {
+      if (node?.args?.[1]?.className === 'qsr-dot') labels.push(node.args[1]['aria-label']);
+      for (const child of Array.isArray(node) ? node : node?.args?.slice(2) || []) visit(child);
+    };
+    visit(tree);
+  }
+  assert.deepEqual(labels, ['1 subagent running', '2 subagents running']);
+});
+
+test('pending interaction labels use the locale hook', () => {
+  const React = { createElement: (...args) => ({ args }), useRef: () => ({ current: null }), useState: value => [typeof value === 'function' ? value() : value, () => {}], useEffect() {} };
+  const context = vm.createContext({ React });
+  vm.runInContext(code + '\nglobalThis.renderRecent = RecentSessions;', context);
+  const tree = context.renderRecent({ useRecent: fn => fn({ open: true, rows: [{ id: 'b' }], index: 0 }),
+    useSessionStatus: fn => fn(new Map([['b', { pendingInteraction: { kind: 'approval' } }]])),
+    t: key => key === 'recent.waitingApproval' ? 'Waiting for approval' : key });
+  const visit = node => {
+    if (node?.args?.[1]?.className === 'qsr-dot') assert.equal(node.args[1]['aria-label'], 'Waiting for approval');
+    for (const child of Array.isArray(node) ? node : node?.args?.slice(2) || []) visit(child);
+  };
+  visit(tree);
+});
+
 test('mouse choice wins over keyboard highlight; later Ctrl release does nothing', () => {
   const app = setup([row('a'), row('b'), row('c')], 'a', ['a', 'b', 'c']);
   app.key('Tab', 'keydown', { ctrlKey: true });

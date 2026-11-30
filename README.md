@@ -22,7 +22,10 @@ Keyboard-first workspace, model and recent-conversation selection for DeepSeek H
 只有一个 Provider 时隐藏左栏。
 
 最近会话中，按住 Ctrl 配合 Tab 或 ↑↓ 选择，松开 Ctrl 提交。鼠标点击直接切换并关闭，
-后续松开 Ctrl 不会重复触发。旋转圆环表示运行中，绿色点表示已完成未读。
+后续松开 Ctrl 不会重复触发。黄色静态点表示等待人工介入，悬停提示区分等待审批、计划待审阅和等待回答；
+人工介入优先于运行状态。旋转圆环表示会话自身或其直接子代理仍在运行，悬停及无障碍标签会补充运行中的子代理数量。
+状态优先级为：等待人工介入 → 自身或子代理运行 → 已完成未读 → 空闲。绿色点表示已完成未读。
+子代理状态复用 DSH 侧栏的目录和实时状态；不会把子代理额外加入切换列表。处理完交互或子代理结束后，状态跟随 DSH 实时更新。
 只展示当前打开的空白会话（`blank === true`），并放在第一行；其他空白会话隐藏。
 状态复用 DSH 数据，插件不会自行标记已读。
 
@@ -104,7 +107,9 @@ node settings-test.mjs
 node search-test.mjs
 ```
 
-回归测试覆盖 Provider 双栏导航、空白会话过滤、Ctrl+方向键、鼠标提交防重复、运行及未读状态。
+回归测试覆盖 Provider 双栏导航、空白会话过滤、Ctrl+方向键、鼠标提交防重复、运行及未读状态，以及三种人工介入状态的优先级、静态黄点、交互结束后的状态恢复和本地化提示。
+
+在 DSH 会话环境中运行 `npm run test:theme`，用当前安装的 Electron 读取真实主题声明，检查指示器颜色变量在明暗主题中均存在；黄色使用 `--dsw-alias-state-warn-primary`，缺失时回退到空闲灰点，避免状态图标无声消失。
 
 Desktop Host 依赖解析不假定工具 shell 的 `DSH_INSTALL_DIR` 存在；缺失时使用 Electron 自身 `process.resourcesPath` 定位同安装的共享库。`test:remote` 包含清除该变量后的子进程冷启动导入测试。
 工作区重排请求与结果共用 `workspace-order-protocol.js` 的严格 codec（含 `create().parse` 和结果 `decode`），构建时嵌入浏览器产物。修改该文件也需要重新构建。

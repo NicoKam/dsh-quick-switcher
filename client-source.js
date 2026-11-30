@@ -64,6 +64,11 @@ window.__ModuleLoader__.load({
         'recent.untitled': 'New conversation',
         'recent.current': 'Current',
         'recent.running': 'Running',
+        'recent.subagentsRunning.one': '{n} subagent running',
+        'recent.subagentsRunning.other': '{n} subagents running',
+        'recent.waitingApproval': 'Waiting for approval',
+        'recent.planReview': 'Plan awaiting review',
+        'recent.waitingAnswer': 'Waiting for answer',
         'recent.unread': 'Completed, unread',
         'recent.idle': 'Idle',
         'recent.time.now': 'Just now',
@@ -153,6 +158,11 @@ window.__ModuleLoader__.load({
         'recent.untitled': '新会话',
         'recent.current': '当前',
         'recent.running': '运行中',
+        'recent.subagentsRunning.one': '{n} 个子代理运行中',
+        'recent.subagentsRunning.other': '{n} 个子代理运行中',
+        'recent.waitingApproval': '等待审批',
+        'recent.planReview': '计划待审阅',
+        'recent.waitingAnswer': '等待回答',
         'recent.unread': '已完成，未读',
         'recent.idle': '空闲',
         'recent.time.now': '刚刚',
@@ -887,6 +897,31 @@ function relativeSessionTime(updatedAt, now, t) {
   return t(key).replace('{n}', String(count));
 }
 
+// Same direct-child catalog and live-status precedence as the DSH sidebar.
+function recentRunningChildCount(list, parentId, statuses) {
+  const children = list?.projectionsBySession?.[parentId]?.values?.subagentCatalog;
+  if (!Array.isArray(children)) return 0;
+  return children.reduce((count, child) => count + (
+    (statuses?.get(child.id)?.running ?? list?.byId?.[child.id]?.running) === true ? 1 : 0
+  ), 0);
+}
+
+// Mirror the sidebar's priority using its live status hook, without folding events.
+function recentSessionIndicator(status, row, runningChildCount = 0) {
+  switch (status?.pendingInteraction?.kind) {
+    case 'approval': return { state: 'warning', key: 'recent.waitingApproval', label: '等待审批' };
+    case 'plan-review': return { state: 'warning', key: 'recent.planReview', label: '计划待审阅' };
+    case 'question': return { state: 'warning', key: 'recent.waitingAnswer', label: '等待回答' };
+    default: break; // Unknown classifications stay compatible with older readers.
+  }
+  if (status?.running ?? row.running) return { state: 'running', key: 'recent.running', label: '运行中' };
+  if (runningChildCount > 0) return { state: 'running',
+    key: runningChildCount === 1 ? 'recent.subagentsRunning.one' : 'recent.subagentsRunning.other',
+    label: '{n} 个子代理运行中' };
+  if (status?.completionUnread === true) return { state: 'unread', key: 'recent.unread', label: '已完成，未读' };
+  return { state: 'idle', key: 'recent.idle', label: '空闲' };
+}
+
 function RecentSessions(props) {
   const h = React.createElement;
   const state = props.useRecent((value) => value);
@@ -894,6 +929,8 @@ function RecentSessions(props) {
   // Same root selector as DSH's sidebar: unread completion is viewer-owned, not a SessionSummary field.
   const statuses = typeof props.useSessionStatus === 'function'
     ? props.useSessionStatus(value => value) : null;
+  // Root Session list hook also publishes subagent catalog and child summary changes.
+  const sessions = typeof props.useSessions === 'function' ? props.useSessions(value => value) : null;
   const list = React.useRef(null);
   const [now, setNow] = React.useState(() => Date.now());
   React.useEffect(() => {
@@ -913,7 +950,14 @@ function RecentSessions(props) {
     h('style', null, RECENT_SESSIONS_CSS),
     h('section', { className: 'dqs-card', 'data-animations': preferences.animations, role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('recent.title', '最近会话') },
       h('header', { className: 'dqs-head' }, h('div', { className: 'dqs-title' }, tr('recent.title', '最近会话')), h('div', { className: 'dqs-hint' }, 'Ctrl+Tab')),
-      h('div', { className: 'dqs-list', role: 'listbox', ref: list }, state.rows.map((row, index) => h('button', {
+      h('div', { className: 'dqs-list', role: 'listbox', ref: list }, state.rows.map((row, index) => {
+        const runningChildCount = recentRunningChildCount(sessions, row.id, statuses);
+        const indicator = recentSessionIndicator(statuses?.get(row.id), row, runningChildCount);
+        const childKey = runningChildCount === 1 ? 'recent.subagentsRunning.one' : 'recent.subagentsRunning.other';
+        const primaryLabel = tr(indicator.key, indicator.label).replace('{n}', String(runningChildCount));
+        const childLabel = runningChildCount > 0 ? tr(childKey, '{n} 个子代理运行中').replace('{n}', String(runningChildCount)) : '';
+        const statusLabel = childLabel && indicator.key !== childKey ? `${primaryLabel} · ${childLabel}` : primaryLabel;
+        return h('button', {
         key: row.id, type: 'button', className: 'dqs-row qsr-row', role: 'option', 'aria-selected': index === state.index, 'data-active': index === state.index,
         onMouseDown: event => {
           if (event.button !== 0 && !(event.button === 2 && event.ctrlKey)) return;
@@ -929,21 +973,19 @@ function RecentSessions(props) {
         onClick: event => { event.preventDefault(); event.stopPropagation(); props.choose(row.id); },
       },
         h('span', { className: 'qsr-dot',
-          'data-state': (statuses?.get(row.id)?.running ?? row.running) ? 'running'
-            : statuses?.get(row.id)?.completionUnread === true ? 'unread' : 'idle',
+          'data-state': indicator.state,
           role: 'img',
-          'aria-label': (statuses?.get(row.id)?.running ?? row.running) ? tr('recent.running', '运行中')
-            : statuses?.get(row.id)?.completionUnread === true ? tr('recent.unread', '已完成，未读') : tr('recent.idle', '空闲'),
-          title: (statuses?.get(row.id)?.running ?? row.running) ? tr('recent.running', '运行中')
-            : statuses?.get(row.id)?.completionUnread === true ? tr('recent.unread', '已完成，未读') : tr('recent.idle', '空闲'),
+          'aria-label': statusLabel,
+          title: statusLabel,
         }, h('svg', { viewBox: '0 0 16 16', width: 14, height: 14, fill: 'none', 'aria-hidden': true,
-          className: (statuses?.get(row.id)?.running ?? row.running) ? 'qsr-spinner' : undefined },
-          (statuses?.get(row.id)?.running ?? row.running)
+          className: indicator.state === 'running' ? 'qsr-spinner' : undefined },
+          indicator.state === 'running'
             ? [h('circle', { key: 'track', cx: 8, cy: 8, r: 6, stroke: 'var(--dsw-alias-border-l2)', strokeWidth: 1.5 }),
                h('circle', { key: 'arc', cx: 8, cy: 8, r: 6, stroke: 'var(--dsw-alias-brand-primary)', strokeWidth: 1.5,
                  strokeDasharray: '25 38', strokeLinecap: 'round' })]
             : h('circle', { cx: 8, cy: 8, r: 3.5,
-                fill: statuses?.get(row.id)?.completionUnread === true ? 'var(--dsw-alias-state-success-primary)' : 'var(--dsw-alias-border-l2)' }))),
+                fill: indicator.state === 'warning' ? 'var(--dsw-alias-state-warn-primary, var(--dsw-alias-state-idle-primary))'
+                  : indicator.state === 'unread' ? 'var(--dsw-alias-state-success-primary)' : 'var(--dsw-alias-border-l2)' }))),
         h('span', { className: 'dqs-copy' }, h('div', { className: 'dqs-row-title' }, row.title),
           h('div', { className: 'dqs-row-meta' },
             row.workspace ? h('span', null, row.workspace, ' · ') : null,
@@ -951,7 +993,8 @@ function RecentSessions(props) {
               title: typeof row.updatedAt === 'number' && Number.isFinite(new Date(row.updatedAt).getTime())
                 ? new Date(row.updatedAt).toLocaleString() : undefined,
             }, relativeSessionTime(row.updatedAt, now, key => tr(key, ({ 'recent.time.now':'刚刚', 'recent.time.minutes':'{n} 分钟前', 'recent.time.hours':'{n} 小时前', 'recent.time.days':'{n} 天前' })[key]))))),
-        row.id === state.currentId ? h('span', { className: 'dqs-badge' }, tr('recent.current', '当前')) : null))),
+        row.id === state.currentId ? h('span', { className: 'dqs-badge' }, tr('recent.current', '当前')) : null);
+      })),
       h('footer', { className: 'dqs-foot' }, tr('recent.footer', 'Tab 下一个 · Shift+Tab 上一个 · 松开 Ctrl 切换 · Esc 取消'))));
 }
 

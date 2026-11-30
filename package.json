@@ -28,6 +28,7 @@
     "README.md",
     "test.mjs",
     "recent-test.mjs",
+    "theme-contract.test.mjs",
     "settings-test.mjs",
     "search-test.mjs",
     "client-source.js",
@@ -59,6 +60,7 @@
   },
   "scripts": {
     "build": "node scripts/build-match.mjs",
+    "test:theme": "ELECTRON_RUN_AS_NODE=1 \"${DSH_NODE_EXECUTABLE:?Run inside DSH}\" --test theme-contract.test.mjs",
     "test:remote": "ELECTRON_RUN_AS_NODE=1 \"${DSH_NODE_EXECUTABLE:?Run inside DSH}\" --test workspace-order-remote.test.mjs",
     "test": "node test.mjs && node recent-test.mjs && node settings-test.mjs && node search-test.mjs && node --test string-match.test.mjs workspace-order.test.mjs workspace-order-client.test.mjs"
   }
