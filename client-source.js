@@ -800,9 +800,11 @@ function createRecentSessions(ctx, t, onOpen, preferences) {
   const open = (backwards = false) => {
     sync(); // Re-evaluate the rolling cutoff even if no status updates occurred.
     const { rows, currentId } = build();
-    if (rows.length < 2) return false;
     const at = rows.findIndex((row) => row.id === currentId);
-    const index = ((at < 0 ? 0 : at) + (backwards ? -1 : 1) + rows.length) % rows.length;
+    if (rows.length === 0 || (rows.length === 1 && at >= 0)) return false;
+    // The new-session landing page has no current row; start at the edge instead of skipping it.
+    const index = at < 0 ? (backwards ? rows.length - 1 : 0)
+      : (at + (backwards ? -1 : 1) + rows.length) % rows.length;
     publish({ open: true, rows, index, currentId });
     if (typeof onOpen === 'function') onOpen();
     return true;

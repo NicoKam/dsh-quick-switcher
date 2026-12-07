@@ -112,7 +112,37 @@ test('held Ctrl+Up/Down moves highlight; only Ctrl release commits', () => {
   assert.deepEqual(app.opened, ['b']);
 });
 
-test('workspace subscription removes archived rows; single eligible row does not open', () => {
+test('after archiving the current session, Ctrl+Tab opens the first remaining MRU entry', () => {
+  const rows = [row('a'), row('b'), row('c')];
+  const app = setup(rows, 'a', ['a', 'b', 'c']);
+  app.workspace({ items: [{ sessionIds: ['a', 'b', 'c'] }], archivedSessionIds: ['a'] });
+  app.update(rows, null);
+  app.key('Tab', 'keydown', { ctrlKey: true });
+  assert.deepEqual(app.ids(), ['b', 'c']);
+  assert.equal(app.selected(), 'b');
+  app.key('Control', 'keyup');
+  assert.deepEqual(app.opened, ['b']);
+});
+
+test('without a current session, Ctrl+Shift+Tab starts at the last MRU entry', () => {
+  const app = setup([row('b'), row('c')], null, ['b', 'c']);
+  app.key('Tab', 'keydown', { ctrlKey: true, shiftKey: true });
+  assert.equal(app.selected(), 'c');
+  app.key('Tab', 'keydown', { ctrlKey: true, shiftKey: true });
+  assert.equal(app.selected(), 'b');
+});
+
+test('after archiving the current session, a sole remaining session can still be opened', () => {
+  const rows = [row('a'), row('b')];
+  const app = setup(rows, 'a', ['a', 'b']);
+  app.workspace({ items: [{ sessionIds: ['a', 'b'] }], archivedSessionIds: ['a'] });
+  app.update(rows, null);
+  app.key('Tab', 'keydown', { ctrlKey: true });
+  app.key('Control', 'keyup');
+  assert.deepEqual(app.opened, ['b']);
+});
+
+test('workspace subscription removes archived rows; a sole current row does not open the picker', () => {
   const app = setup([row('a'), row('b'), row('outside')], 'a', ['a', 'b', 'outside'], ['a', 'b']);
   app.controller.open(); assert.deepEqual(app.ids(), ['a', 'b']);
   app.workspace({ items: [{ sessionIds: ['a', 'b'] }], archivedSessionIds: ['b'] });
